@@ -32,6 +32,12 @@ const Input = (function () {
       GameState.reset();
       return;
     }
+    // A click on the dialogue bar finishes the line at once, so the
+    // player never waits on the typewriter to act.
+    if (py >= CFG.dialogueTop && py <= CFG.dialogueBottom && Dialogue.isTyping()) {
+      Dialogue.complete();
+      return;
+    }
     // Inventory first: pick an object up or put it down.
     const item = Inventory.itemAt(px, py);
     if (item) {
@@ -39,9 +45,14 @@ const Input = (function () {
       s.selected = s.selected === item.id ? null : item.id;
       return;
     }
-    // Then the room: walk to the hotspot, then use it.
+    // Then the room: walk to the hotspot, then use it — unless Mira is
+    // already standing close, in which case she just uses it at once.
     const id = Hotspots.at(px, py);
     if (!id || busy) return;
+    if (Math.abs(Hotspots.approachX(id) - s.miraX) < 140) {
+      Hotspots.use(id);
+      return;
+    }
     busy = true;
     Hotspots.walkTo(id).then(function () {
       busy = false;

@@ -90,9 +90,19 @@ const Art = (function () {
     ctx.closePath();
     ctx.fill();
     ctx.clip();
-    // Moon and clouds — brighter once the clock wakes.
+    // Moon and clouds — the moon climbs as the night's work is done,
+    // one step per task, so the window itself tells the time.
+    // Brighter still once the clock wakes.
+    const steps = GameState.progress();
+    const moonX = x + 88 - steps * 9;
+    const moonY = y + 42 - steps * 5;
     ctx.fillStyle = s.won ? '#f4efcf' : '#e8e4c8';
-    ctx.beginPath(); ctx.arc(x + 88, y + 42, s.won ? 24 : 20, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(moonX, moonY, s.won ? 24 : 20, 0, TAU); ctx.fill();
+    // Stars appear as midnight draws near.
+    ctx.fillStyle = 'rgba(232,228,200,0.8)';
+    for (let i = 0; i < steps; i++) {
+      ctx.beginPath(); ctx.arc(x + 14 + i * 22, y + 18 + (i % 2) * 26, 1.8, 0, TAU); ctx.fill();
+    }
     ctx.fillStyle = 'rgba(232,228,200,0.25)';
     ctx.beginPath(); ctx.arc(x + 40, y + 70, 26, 0, TAU); ctx.fill();
     // Rain streaks, falling with time.
@@ -174,9 +184,10 @@ const Art = (function () {
     ctx.lineWidth = 4;
     ctx.stroke();
     // Roman numerals as ticks, hands stopped at dusk: ten to six — until
-    // the clock wakes, when both hands swing to midnight over one second.
+    // Mira turns the little dial, when both hands swing to midnight at
+    // once, and the clock wakes when she winds it after that.
     const MIDNIGHT = -Math.PI / 2;
-    const rise = s.won ? Math.min(1, Math.max(0, (s.time - s.winAt) / 1.0)) : 0;
+    const rise = s.handsSet ? 1 : (s.won ? Math.min(1, Math.max(0, (s.time - s.winAt) / 1.0)) : 0);
     const ease = rise * rise * (3 - 2 * rise);
     const hourAngle = (-Math.PI / 2 - 0.5) + (MIDNIGHT - (-Math.PI / 2 - 0.5)) * ease;
     const minuteAngle = (-Math.PI / 2 + 1.15) + (MIDNIGHT - (-Math.PI / 2 + 1.15)) * ease;
@@ -201,6 +212,19 @@ const Art = (function () {
     hand(minuteAngle, 48, 3); // minute hand, near ten — midnight after the win
     ctx.fillStyle = '#2e2118';
     ctx.beginPath(); ctx.arc(cx, h.y + 92, 4, 0, TAU); ctx.fill();
+    // The little brass dial under the face: Mira turns it to set the
+    // hands to midnight. It glints while it still waits to be turned.
+    if (s.clockUnlocked && s.clockOiled && !s.handsSet && !s.won) {
+      const dx = cx, dy = h.y + 162;
+      const glint = 0.6 + Math.sin(s.time * 3) * 0.3;
+      ctx.fillStyle = '#c9a86a';
+      ctx.beginPath(); ctx.arc(dx, dy, 9, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,180,' + glint + ')';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(dx, dy, 12, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = '#2e2118';
+      ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 6, dy - 5); ctx.stroke();
+    }
     // Door: closed wood, or open showing the gears.
     const doorY = h.y + 180, doorH = 200;
     if (s.clockUnlocked) {
@@ -282,12 +306,14 @@ const Art = (function () {
     if (s.drawerOpen) {
       ctx.fillStyle = '#1c1208';
       ctx.fillRect(h.x + 8, h.y + 8, h.w - 16, 26);
-      if (!s.crankTaken) {
-        // The winding crank, glinting inside.
-        ctx.strokeStyle = '#d8b25e';
-        ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.arc(h.x + 118, h.y + 20, 10, 0, TAU); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(h.x + 118, h.y + 20); ctx.lineTo(h.x + 150, h.y + 20); ctx.stroke();
+      if (!s.noteRead) {
+        // A folded note, Grandfather's handwriting on it.
+        ctx.fillStyle = '#f3e6c8';
+        ctx.fillRect(h.x + 96, h.y + 12, 44, 18);
+        ctx.strokeStyle = '#8a6b3f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(h.x + 102, h.y + 18); ctx.lineTo(h.x + 134, h.y + 18); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(h.x + 102, h.y + 24); ctx.lineTo(h.x + 128, h.y + 24); ctx.stroke();
       }
     }
     // Brass handle.
@@ -326,7 +352,9 @@ const Art = (function () {
 
   function drawPortrait(ctx, s) {
     const h = HOTSPOTS.portrait;
-    const tilt = s.won ? 0 : 0.03;
+    // The portrait hangs straight until Mira takes the crank from
+    // behind it — then it swings aside, and stays that way.
+    const tilt = s.won ? 0 : (s.crankTaken ? 0.12 : 0.03);
     ctx.save();
     ctx.translate(h.x + h.w / 2, h.y + h.h / 2);
     ctx.rotate(tilt);

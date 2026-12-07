@@ -19,6 +19,16 @@ const Dialogue = (function () {
     shown = 0;
   }
 
+  // A click on the dialogue bar finishes the line at once, instead of
+  // making the player wait for the typewriter.
+  function complete() {
+    shown = text.length;
+  }
+
+  function isTyping() {
+    return shown < text.length;
+  }
+
   function tick(dt) {
     if (shown < text.length) shown = Math.min(text.length, shown + dt * 55);
   }
@@ -47,6 +57,14 @@ const Dialogue = (function () {
     lines.slice(0, 2).forEach(function (ln, i) {
       ctx.fillText(ln, x + (name ? 110 : 16), y + 10 + i * 24);
     });
+    // Midnight, as five small dots: each step of the night fills one in,
+    // so the stakes are always visible under the words.
+    const done = GameState.progress();
+    ctx.fillStyle = '#8a6b3f';
+    ctx.font = 'bold 13px Georgia, serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('Midnight ' + '\u25CF'.repeat(done) + '\u25CB'.repeat(5 - done), x + w - 16, y + h - 12);
+    ctx.textAlign = 'left';
     ctx.restore();
   }
 
@@ -76,5 +94,5 @@ const Dialogue = (function () {
     ctx.closePath();
   }
 
-  return { say: say, tick: tick, draw: draw, get text() { return text; } };
+  return { say: say, tick: tick, draw: draw, complete: complete, isTyping: isTyping, get text() { return text; } };
 })();

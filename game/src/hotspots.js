@@ -14,12 +14,18 @@ const Hotspots = (function () {
     return null;
   }
 
-  function walkTo(id) {
+  // Where Mira stops to use a hotspot — shared by the walk and by the
+  // near-use shortcut in Input, so both agree on the same spot.
+  function approachX(id) {
     const s = GameState.state;
     const h = HOTSPOTS[id];
     const target = h ? Math.max(60, Math.min(CFG.width - 60, h.x + h.w / 2)) : s.miraX;
-    // Stand a little to the side of wide hotspots so she does not hide them.
-    s.miraTargetX = id === 'clock' ? h.x + h.w + 44 : target;
+    return id === 'clock' ? h.x + h.w + 44 : target;
+  }
+
+  function walkTo(id) {
+    const s = GameState.state;
+    s.miraTargetX = approachX(id);
     s.miraFacing = s.miraTargetX >= s.miraX ? 1 : -1;
     s.miraWalking = true;
     return new Promise(function (resolve) {
@@ -68,12 +74,22 @@ const Hotspots = (function () {
     if (item === 'crank') {
       if (!s.clockUnlocked) { Dialogue.say(LINES.tooEarlyCrank); return; }
       if (!s.clockOiled) { Dialogue.say(LINES.tooEarlyCrank); return; }
+      if (!s.handsSet) { Dialogue.say(LINES.needMidnight); return; }
       win();
       return;
     }
-    // No item in hand: describe the clock's state.
+    // No item in hand: describe the clock's state — or turn the little
+    // dial, if the clock is oiled, the crank is found, and the hands
+    // still point at ten to six.
     if (!s.clockUnlocked) { SoundKit.click(); Dialogue.say(LINES.clockLocked); return; }
     if (!s.clockOiled) { SoundKit.click(); Dialogue.say(LINES.clockUnlocked); return; }
+    if (s.crankTaken && !s.handsSet) {
+      s.handsSet = true;
+      SoundKit.unlock();
+      Dialogue.say(LINES.handsSet);
+      return;
+    }
+    if (s.handsSet) { SoundKit.click(); Dialogue.say(LINES.clockReady); return; }
     SoundKit.click();
     Dialogue.say(LINES.clockOiled);
   }
@@ -87,9 +103,11 @@ const Hotspots = (function () {
     if (!s.drawerOpen) {
       s.drawerOpen = true;
       SoundKit.thunk();
-      if (!s.crankTaken) {
-        s.crankTaken = true;
-        GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
+      if (!s.noteRead) {
+        // The drawer holds a torn note, not the crank — Grandfather hid
+        // the crank behind his own portrait, and the note says so.
+        s.noteRead = true;
+        GameState.addItem({ id: 'note', name: 'Torn Note', desc: 'Grandfather\u2019s handwriting: \u201cThe crank sleeps behind my smile.\u201d' });
       }
       Dialogue.say(LINES.drawerClosed);
       return;
@@ -99,13 +117,24 @@ const Hotspots = (function () {
   }
 
   function usePortrait(item) {
+    const s = GameState.state;
     if (item) {
       Dialogue.say(item === 'key' ? LINES.wrongKey : item === 'oil' ? LINES.wrongOil : LINES.wrongCrank);
       return;
     }
-    GameState.state.portraitSeen = true;
+    s.portraitSeen = true;
+    s.portraitVisits += 1;
     SoundKit.click();
-    Dialogue.say(GameState.state.clockOiled ? LINES.portraitAgain : LINES.portrait);
+    // The note tells Mira where to look: after reading it, the portrait
+    // swings aside and the crank is there, warm as a handshake.
+    if (s.noteRead && s.crankHidden) {
+      s.crankHidden = false;
+      s.crankTaken = true;
+      GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
+      Dialogue.say(LINES.crankFound);
+      return;
+    }
+    Dialogue.say(NPC.lineForVisit(s));
   }
 
   function useCat(item) {
@@ -127,5 +156,5 @@ const Hotspots = (function () {
     Dialogue.say(LINES.win);
   }
 
-  return { at: at, walkTo: walkTo, use: use };
+  return { at: at, walkTo: walkTo, approachX: approachX, use: use };
 })();

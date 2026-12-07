@@ -13,29 +13,39 @@ const Game = (function () {
     if (!shot) return;
     if (shot === 'drawer') {
       s.drawerOpen = true;
-      s.crankTaken = true;
-      GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
-      // Close-up on the bench: the open drawer, the lamp, the crank in hand.
+      s.noteRead = true;
+      GameState.addItem({ id: 'note', name: 'Torn Note', desc: 'Grandfather\u2019s handwriting: \u201cThe crank sleeps behind my smile.\u201d' });
+      // Close-up on the bench: the open drawer, the lamp, the note in hand.
       s.cam = { fx: 684, fy: 371, k: 1.6 };
-      s.selected = 'crank';
+      s.selected = 'note';
       Dialogue.say(LINES.drawerClosed);
     } else if (shot === 'clock') {
-      // A real playthrough reaches here through the drawer first, so the
-      // drawer stands open and the crank is already in the inventory.
+      // A real playthrough reaches here through the drawer and the
+      // portrait first, so the note is read, the crank is found, the
+      // clock is unlocked and oiled — and the hands are set to midnight.
       s.drawerOpen = true;
+      s.noteRead = true;
+      GameState.addItem({ id: 'note', name: 'Torn Note', desc: 'Grandfather\u2019s handwriting: \u201cThe crank sleeps behind my smile.\u201d' });
+      s.crankHidden = false;
       s.crankTaken = true;
       GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
       s.clockUnlocked = true;
       s.clockOiled = true;
-      // Close-up on the clock: face, open door, turning gears.
+      s.handsSet = true;
+      // Close-up on the clock: face at midnight, open door, turning gears.
       s.cam = { fx: 427, fy: 270, k: 1.5 };
-      Dialogue.say(LINES.clockOiled);
+      s.selected = 'crank';
+      Dialogue.say(LINES.clockReady);
     } else if (shot === 'win') {
       s.drawerOpen = true;
+      s.noteRead = true;
+      GameState.addItem({ id: 'note', name: 'Torn Note', desc: 'Grandfather\u2019s handwriting: \u201cThe crank sleeps behind my smile.\u201d' });
+      s.crankHidden = false;
       s.crankTaken = true;
       GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
       s.clockUnlocked = true;
       s.clockOiled = true;
+      s.handsSet = true;
       s.won = true;
       s.winAt = 0;
       // The win shot is the whole room, bright: no camera, no dark panel.

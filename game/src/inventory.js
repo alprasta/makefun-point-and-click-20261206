@@ -32,8 +32,14 @@ const Inventory = (function () {
     ctx.fillText('INVENTORY', 24, CFG.inventoryTop + 26);
     ctx.font = 'italic 13px Georgia, serif';
     ctx.fillStyle = '#8a7a5a';
-    ctx.fillText(s.selected ? 'Using: ' + selectedName() + ' \u2014 click something in the room.' : 'Click an object to pick it up, then click something in the room.',
-      150, CFG.inventoryTop + 26);
+    // The hint shares the strip with the slots: with four objects the
+    // slots start further left, so the hint gets the short version.
+    const hint = s.selected
+      ? 'Using: ' + selectedName() + ' \u2014 click something in the room.'
+      : (GameState.inventory.length >= 4
+        ? 'Click an object, then click the room to use it.'
+        : 'Click an object to pick it up, then click something in the room.');
+    ctx.fillText(hint, 150, CFG.inventoryTop + 26);
 
     GameState.inventory.forEach(function (item, i) {
       const r = slotRect(i);
@@ -98,6 +104,18 @@ const Inventory = (function () {
       ctx.font = 'bold 9px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText('OIL', 0, 6);
+    } else if (id === 'note') {
+      // A folded paper scrap, Grandfather's handwriting on it.
+      ctx.fillStyle = '#f3e6c8';
+      ctx.beginPath();
+      ctx.moveTo(-12, -10); ctx.lineTo(12, -10); ctx.lineTo(10, 10); ctx.lineTo(-10, 10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#8a6b3f';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-7, -4); ctx.lineTo(7, -4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7, 1); ctx.lineTo(7, 1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7, 6); ctx.lineTo(3, 6); ctx.stroke();
     } else if (id === 'crank') {
       ctx.strokeStyle = '#d8b25e';
       ctx.lineWidth = 4;
