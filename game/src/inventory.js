@@ -3,13 +3,13 @@
 // put it back down. A selected object is used by clicking a hotspot.
 
 const Inventory = (function () {
-  const SLOT = 64;
-  const GAP = 14;
+  const SLOT = 78;
+  const GAP = 16;
 
   function slotRect(i) {
     const total = GameState.inventory.length * (SLOT + GAP) - GAP;
     const x0 = (CFG.width - total) / 2;
-    return { x: x0 + i * (SLOT + GAP), y: CFG.inventoryTop + 8, w: SLOT, h: SLOT };
+    return { x: x0 + i * (SLOT + GAP), y: CFG.inventoryTop + 1, w: SLOT, h: SLOT };
   }
 
   function itemAt(px, py) {
@@ -38,14 +38,31 @@ const Inventory = (function () {
     GameState.inventory.forEach(function (item, i) {
       const r = slotRect(i);
       const selected = s.selected === item.id;
-      ctx.fillStyle = selected ? '#6b4a26' : '#3d2716';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
+      if (selected) {
+        // A warm halo around the slot, so the picked-up object reads even
+        // in a small thumbnail.
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,217,130,0.9)';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#6b4a26';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#3d2716';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+      }
       ctx.strokeStyle = selected ? '#ffd982' : '#8a6b3f';
-      ctx.lineWidth = selected ? 3 : 2;
+      ctx.lineWidth = selected ? 4 : 2;
       ctx.strokeRect(r.x, r.y, r.w, r.h);
+      // Icons draw ~1.35x larger than before.
+      ctx.save();
+      ctx.translate(r.x + r.w / 2, r.y + r.h / 2 - 6);
+      ctx.scale(1.35, 1.35);
+      ctx.translate(-(r.x + r.w / 2), -(r.y + r.h / 2 - 6));
       drawItemIcon(ctx, item.id, r.x + r.w / 2, r.y + r.h / 2 - 6);
+      ctx.restore();
       ctx.fillStyle = selected ? '#ffe6a8' : '#d8c9a8';
-      ctx.font = '11px Georgia, serif';
+      ctx.font = (selected ? 'bold ' : '') + '12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.fillText(item.name, r.x + r.w / 2, r.y + r.h - 8);
     });

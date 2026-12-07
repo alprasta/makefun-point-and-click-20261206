@@ -5,6 +5,21 @@ const Art = (function () {
   const TAU = Math.PI * 2;
 
   function draw(ctx, s) {
+    // Base wall tone first, so a zoomed camera never shows canvas gaps.
+    ctx.fillStyle = '#2c1e12';
+    ctx.fillRect(0, 0, CFG.width, CFG.sceneBottom);
+    ctx.save();
+    if (s.cam) {
+      // Zoom the scene around the camera focus, clamped so the visible
+      // window stays inside the room.
+      const halfW = CFG.width / 2 / s.cam.k;
+      const halfH = CFG.sceneBottom / 2 / s.cam.k;
+      const fx = Math.max(halfW, Math.min(CFG.width - halfW, s.cam.fx));
+      const fy = Math.max(halfH, Math.min(CFG.sceneBottom - halfH, s.cam.fy));
+      ctx.translate(CFG.width / 2, CFG.sceneBottom / 2);
+      ctx.scale(s.cam.k, s.cam.k);
+      ctx.translate(-fx, -fy);
+    }
     drawRoom(ctx, s);
     drawWindow(ctx, s);
     drawShelves(ctx, s);
@@ -14,23 +29,33 @@ const Art = (function () {
     drawRugAndCat(ctx, s);
     drawMira(ctx, s);
     drawDust(ctx, s);
+    ctx.restore();
+    drawIdleShimmer(ctx, s);
     drawHotspotGlow(ctx, s);
-    drawVignette(ctx);
-    if (s.won) drawWinPanel(ctx, s);
+    drawVignette(ctx, s);
+    // No win panel: the win is the bright room itself, and the win text
+    // lives in the dialogue bar (see main.js ?shot=win).
   }
 
   // ---- the room itself ----
 
   function drawRoom(ctx, s) {
     // Plaster wall, warm in the lamp light, cool near the window.
+    // After the win the lamps bloom: the whole wall lifts a few shades.
     const wall = ctx.createLinearGradient(0, 0, 0, CFG.sceneBottom);
-    wall.addColorStop(0, '#3a2a1c');
-    wall.addColorStop(0.6, '#4a3421');
-    wall.addColorStop(1, '#2c1e12');
+    if (s.won) {
+      wall.addColorStop(0, '#6b4f33');
+      wall.addColorStop(0.6, '#7d5f3d');
+      wall.addColorStop(1, '#54401f');
+    } else {
+      wall.addColorStop(0, '#3a2a1c');
+      wall.addColorStop(0.6, '#4a3421');
+      wall.addColorStop(1, '#2c1e12');
+    }
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, CFG.width, CFG.sceneBottom);
     // Wooden floorboards.
-    ctx.fillStyle = '#5d4126';
+    ctx.fillStyle = s.won ? '#7d5a34' : '#5d4126';
     ctx.fillRect(0, 470, CFG.width, 70);
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.lineWidth = 2;
@@ -43,9 +68,10 @@ const Art = (function () {
     // Skirting board.
     ctx.fillStyle = '#3d2716';
     ctx.fillRect(0, 458, CFG.width, 12);
-    // Lamp glow spilling from the bench lamp across the room.
-    const glow = ctx.createRadialGradient(700, 330, 10, 700, 330, s.won ? 620 : 420);
-    glow.addColorStop(0, s.won ? 'rgba(255,214,130,0.34)' : 'rgba(255,196,110,0.20)');
+    // Lamp glow spilling from the bench lamp across the room — bigger and
+    // warmer now, and brighter still once the clock wakes.
+    const glow = ctx.createRadialGradient(700, 330, 10, 700, 330, s.won ? 720 : 540);
+    glow.addColorStop(0, s.won ? 'rgba(255,214,130,0.42)' : 'rgba(255,196,110,0.30)');
     glow.addColorStop(1, 'rgba(255,196,110,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, CFG.width, CFG.sceneBottom);
@@ -64,9 +90,9 @@ const Art = (function () {
     ctx.closePath();
     ctx.fill();
     ctx.clip();
-    // Moon and clouds.
-    ctx.fillStyle = '#e8e4c8';
-    ctx.beginPath(); ctx.arc(x + 88, y + 42, 20, 0, TAU); ctx.fill();
+    // Moon and clouds — brighter once the clock wakes.
+    ctx.fillStyle = s.won ? '#f4efcf' : '#e8e4c8';
+    ctx.beginPath(); ctx.arc(x + 88, y + 42, s.won ? 24 : 20, 0, TAU); ctx.fill();
     ctx.fillStyle = 'rgba(232,228,200,0.25)';
     ctx.beginPath(); ctx.arc(x + 40, y + 70, 26, 0, TAU); ctx.fill();
     // Rain streaks, falling with time.
@@ -87,6 +113,19 @@ const Art = (function () {
     ctx.moveTo(x + w / 2, y); ctx.lineTo(x + w / 2, y + h);
     ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2);
     ctx.stroke();
+    // A shaft of cold moonlight falling from the window onto the floor —
+    // faint by dusk, strong once midnight is saved.
+    const beam = ctx.createLinearGradient(x, y + h, x + 60, 540);
+    beam.addColorStop(0, s.won ? 'rgba(190,210,235,0.34)' : 'rgba(190,210,235,0.13)');
+    beam.addColorStop(1, 'rgba(190,210,235,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + h);
+    ctx.lineTo(x + w - 8, y + h);
+    ctx.lineTo(x + w + 70, 540);
+    ctx.lineTo(x - 50, 540);
+    ctx.closePath();
+    ctx.fill();
   }
 
   function drawShelves(ctx, s) {
@@ -134,7 +173,13 @@ const Art = (function () {
     ctx.strokeStyle = '#6b4423';
     ctx.lineWidth = 4;
     ctx.stroke();
-    // Roman numerals as ticks, hands stopped at dusk: ten to six.
+    // Roman numerals as ticks, hands stopped at dusk: ten to six — until
+    // the clock wakes, when both hands swing to midnight over one second.
+    const MIDNIGHT = -Math.PI / 2;
+    const rise = s.won ? Math.min(1, Math.max(0, (s.time - s.winAt) / 1.0)) : 0;
+    const ease = rise * rise * (3 - 2 * rise);
+    const hourAngle = (-Math.PI / 2 - 0.5) + (MIDNIGHT - (-Math.PI / 2 - 0.5)) * ease;
+    const minuteAngle = (-Math.PI / 2 + 1.15) + (MIDNIGHT - (-Math.PI / 2 + 1.15)) * ease;
     ctx.strokeStyle = '#2e2118';
     ctx.lineWidth = 2;
     for (let i = 0; i < 12; i++) {
@@ -152,8 +197,8 @@ const Art = (function () {
       ctx.lineTo(cx + Math.cos(angle) * len, h.y + 92 + Math.sin(angle) * len);
       ctx.stroke();
     };
-    hand(-Math.PI / 2 - 0.5, 34, 4); // hour hand, near six
-    hand(-Math.PI / 2 + 1.15, 48, 3); // minute hand, near ten
+    hand(hourAngle, 34, 4); // hour hand, near six — midnight after the win
+    hand(minuteAngle, 48, 3); // minute hand, near ten — midnight after the win
     ctx.fillStyle = '#2e2118';
     ctx.beginPath(); ctx.arc(cx, h.y + 92, 4, 0, TAU); ctx.fill();
     // Door: closed wood, or open showing the gears.
@@ -368,7 +413,8 @@ const Art = (function () {
     const bob = s.miraWalking ? Math.abs(Math.sin(s.time * 9)) * 4 : Math.sin(s.time * 1.4) * 1.5;
     ctx.save();
     ctx.translate(x, feet - bob);
-    ctx.scale(s.miraFacing, 1);
+    // Mira stands ~1.3x taller now, so she reads as the focal point.
+    ctx.scale(s.miraFacing * 1.3, 1.3);
     // Dress: deep teal, apron cream.
     ctx.fillStyle = '#2f6f6a';
     ctx.beginPath();
@@ -392,6 +438,35 @@ const Art = (function () {
     ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-12, -72); ctx.lineTo(-22, -40); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(12, -72); ctx.lineTo(22, -40); ctx.stroke();
+    // Crimson scarf: a band at the neck and a tail streaming behind her.
+    ctx.fillStyle = '#a83232';
+    ctx.beginPath();
+    ctx.moveTo(-15, -80);
+    ctx.lineTo(15, -80);
+    ctx.lineTo(13, -68);
+    ctx.lineTo(-13, -68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-12, -76);
+    ctx.lineTo(-34, -58);
+    ctx.lineTo(-30, -48);
+    ctx.lineTo(-10, -66);
+    ctx.closePath();
+    ctx.fill();
+    // The brass key on her belt, glinting as it catches the lamp light.
+    const glint = 0.5 + Math.sin(s.time * 3) * 0.4;
+    ctx.strokeStyle = '#d8b25e';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(18, -34, 4, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(22, -34); ctx.lineTo(30, -34); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(28, -34); ctx.lineTo(28, -30); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,240,180,' + glint + ')';
+    ctx.beginPath();
+    ctx.moveTo(18, -44); ctx.lineTo(20, -36); ctx.lineTo(28, -34); ctx.lineTo(20, -32);
+    ctx.lineTo(18, -24); ctx.lineTo(16, -32); ctx.lineTo(8, -34); ctx.lineTo(16, -36);
+    ctx.closePath();
+    ctx.fill();
     // Head, hair bun, face.
     ctx.fillStyle = '#e8b98a';
     ctx.beginPath(); ctx.arc(0, -96, 15, 0, TAU); ctx.fill();
@@ -410,17 +485,51 @@ const Art = (function () {
     ctx.restore();
     // Soft shadow under her feet.
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.ellipse(x, feet + 2, 30, 6, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, feet + 2, 40, 7, 0, 0, TAU); ctx.fill();
   }
 
   // ---- atmosphere and UI chrome ----
 
   function drawDust(ctx, s) {
-    ctx.fillStyle = 'rgba(255,230,170,0.35)';
+    ctx.fillStyle = s.won ? 'rgba(255,230,170,0.6)' : 'rgba(255,230,170,0.35)';
     for (let i = 0; i < 22; i++) {
       const dx = (i * 173) % 1280;
       const dy = 60 + ((i * 97 + s.time * (6 + i % 5)) % 460);
       ctx.beginPath(); ctx.arc(dx, dy, 1.6, 0, TAU); ctx.fill();
+    }
+  }
+
+  // A soft permanent shimmer on hotspots Mira has not used yet, so the
+  // room always shows what can be touched. Faint on purpose — the hover
+  // glow is the loud one.
+  function drawIdleShimmer(ctx, s) {
+    if (s.won) return;
+    const open = {
+      clock: !s.clockUnlocked,
+      drawer: !s.drawerOpen,
+      portrait: !s.portraitSeen,
+      cat: true,
+    };
+    for (const id in open) {
+      if (!open[id] || s.hover === id) continue;
+      const h = HOTSPOTS[id];
+      const twinkle = 0.14 + Math.sin(s.time * 2 + h.x) * 0.06;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,220,140,' + twinkle + ')';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 10]);
+      ctx.strokeRect(h.x - 4, h.y - 4, h.w + 8, h.h + 8);
+      ctx.setLineDash([]);
+      // A tiny sparkle at the hotspot's top corner.
+      const sx = h.x + h.w - 10, sy = h.y + 8;
+      ctx.fillStyle = 'rgba(255,240,180,' + (twinkle + 0.25) + ')';
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 6); ctx.lineTo(sx + 2, sy); ctx.lineTo(sx + 6, sy);
+      ctx.lineTo(sx + 2, sy + 2); ctx.lineTo(sx, sy + 6); ctx.lineTo(sx - 2, sy + 2);
+      ctx.lineTo(sx - 6, sy); ctx.lineTo(sx - 2, sy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -447,47 +556,14 @@ const Art = (function () {
     ctx.restore();
   }
 
-  function drawVignette(ctx) {
+  function drawVignette(ctx, s) {
+    // The vignette lifts once the clock wakes, so the win reads bright.
+    const edge = s && s.won ? 0.14 : 0.42;
     const v = ctx.createRadialGradient(640, 300, 320, 640, 300, 780);
     v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,0.42)');
+    v.addColorStop(1, 'rgba(0,0,0,' + edge + ')');
     ctx.fillStyle = v;
     ctx.fillRect(0, 0, CFG.width, CFG.sceneBottom);
-  }
-
-  function drawWinPanel(ctx, s) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(10,6,3,0.55)';
-    ctx.fillRect(0, 0, CFG.width, CFG.sceneBottom);
-    const pw = 640, ph = 190, px = (CFG.width - pw) / 2, py = 150;
-    ctx.fillStyle = '#f3e6c8';
-    ctx.beginPath();
-    ctx.moveTo(px + 18, py);
-    ctx.lineTo(px + pw - 18, py);
-    ctx.quadraticCurveTo(px + pw, py, px + pw, py + 18);
-    ctx.lineTo(px + pw, py + ph - 18);
-    ctx.quadraticCurveTo(px + pw, py + ph, px + pw - 18, py + ph);
-    ctx.lineTo(px + 18, py + ph);
-    ctx.quadraticCurveTo(px, py + ph, px, py + ph - 18);
-    ctx.lineTo(px, py + 18);
-    ctx.quadraticCurveTo(px, py, px + 18, py);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#c9a86a';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#6b4423';
-    ctx.font = 'bold 30px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('The Great Clock lives again!', 640, py + 52);
-    ctx.fillStyle = '#2e2118';
-    ctx.font = '17px Georgia, serif';
-    ctx.fillText('Its chime rolls over the rooftops and Biscuit wakes with a stretch.', 640, py + 92);
-    ctx.fillText('Midnight is saved \u2014 thanks to Mira.', 640, py + 120);
-    ctx.font = 'italic 15px Georgia, serif';
-    ctx.fillStyle = '#6b4423';
-    ctx.fillText('Click anywhere to play again.', 640, py + 156);
-    ctx.restore();
   }
 
   return { draw: draw };

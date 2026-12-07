@@ -15,6 +15,9 @@ const Game = (function () {
       s.drawerOpen = true;
       s.crankTaken = true;
       GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
+      // Close-up on the bench: the open drawer, the lamp, the crank in hand.
+      s.cam = { fx: 684, fy: 371, k: 1.6 };
+      s.selected = 'crank';
       Dialogue.say(LINES.drawerClosed);
     } else if (shot === 'clock') {
       // A real playthrough reaches here through the drawer first, so the
@@ -24,6 +27,8 @@ const Game = (function () {
       GameState.addItem({ id: 'crank', name: 'Crank', desc: 'Grandfather\u2019s winding crank \u2014 it turns the Great Clock.' });
       s.clockUnlocked = true;
       s.clockOiled = true;
+      // Close-up on the clock: face, open door, turning gears.
+      s.cam = { fx: 427, fy: 270, k: 1.5 };
       Dialogue.say(LINES.clockOiled);
     } else if (shot === 'win') {
       s.drawerOpen = true;
@@ -33,8 +38,13 @@ const Game = (function () {
       s.clockOiled = true;
       s.won = true;
       s.winAt = 0;
+      // The win shot is the whole room, bright: no camera, no dark panel.
+      // The hands swing to midnight on their own (see Art.drawClock).
       Dialogue.say(LINES.win);
     } else {
+      // The cover: Mira's first look at the room, with the clock already
+      // glowing and labelled so the goal is obvious in the thumbnail.
+      s.hover = 'clock';
       Dialogue.say(LINES.intro);
     }
     // Reveal the whole dialogue line at once for screenshots.

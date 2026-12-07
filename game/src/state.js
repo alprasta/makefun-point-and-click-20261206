@@ -15,6 +15,8 @@ const GameState = (function () {
       miraFacing: 1, // 1 right, -1 left
       miraWalking: false,
       hover: null, // hotspot id under the mouse
+      cam: null, // screenshot camera { fx, fy, k } or null for the full room
+      portraitSeen: false, // Grandfather's advice has been read once
       time: 0, // seconds since load, drives pendulum, rain, lamp flicker
       winAt: 0,
     };

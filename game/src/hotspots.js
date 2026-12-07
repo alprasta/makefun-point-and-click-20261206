@@ -8,9 +8,9 @@ const Hotspots = (function () {
       const h = HOTSPOTS[id];
       if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) return id;
     }
-    // Mira herself answers when clicked.
+    // Mira herself answers when clicked (she stands ~1.3x taller now).
     const s = GameState.state;
-    if (Math.abs(px - s.miraX) < 34 && py > MIRA.feetY - 130 && py < MIRA.feetY + 8) return 'mira';
+    if (Math.abs(px - s.miraX) < 46 && py > MIRA.feetY - 152 && py < MIRA.feetY + 8) return 'mira';
     return null;
   }
 
@@ -103,6 +103,7 @@ const Hotspots = (function () {
       Dialogue.say(item === 'key' ? LINES.wrongKey : item === 'oil' ? LINES.wrongOil : LINES.wrongCrank);
       return;
     }
+    GameState.state.portraitSeen = true;
     SoundKit.click();
     Dialogue.say(GameState.state.clockOiled ? LINES.portraitAgain : LINES.portrait);
   }
